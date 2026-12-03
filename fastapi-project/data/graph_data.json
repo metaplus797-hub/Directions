@@ -7,8 +7,7 @@
     "adjacent_point": [
       "F6-2",
       "F6-9",
-      "F6-10",
-      "F6-18"
+      "F6-10"
     ],
     "is_destination": true,
     "Floor": "F6",
@@ -18,11 +17,10 @@
     "id": "F6-2",
     "name": "aisle1",
     "x": -3.5,
-    "y": 0.0,
+    "y": -0.12,
     "adjacent_point": [
       "F6-1",
-      "F6-9",
-      "F6-18"
+      "F6-9"
     ],
     "is_destination": false,
     "Floor": "F6",
@@ -33,7 +31,9 @@
     "name": "W605",
     "x": -3.5,
     "y": 17.5,
-    "adjacent_point": [],
+    "adjacent_point": [
+      "F6-16"
+    ],
     "is_destination": true,
     "Floor": "F6",
     "imageName": ""
@@ -108,8 +108,7 @@
     "y": 0.0,
     "adjacent_point": [
       "F6-1",
-      "F6-11",
-      "F6-18"
+      "F6-11"
     ],
     "is_destination": true,
     "Floor": "F6",
@@ -181,9 +180,7 @@
     "x": 13.1,
     "y": 17.5,
     "adjacent_point": [
-      "F6-1",
-      "F6-2",
-      "F6-10"
+      "F6-3"
     ],
     "is_destination": true,
     "Floor": "F6",
@@ -798,20 +795,6 @@
     ],
     "is_destination": true,
     "Floor": "out",
-    "imageName": ""
-  },
-  {
-    "id": "F6-18",
-    "name": "test",
-    "x": 1.8,
-    "y": 0.0,
-    "adjacent_point": [
-      "F6-1",
-      "F6-2",
-      "F6-10"
-    ],
-    "is_destination": false,
-    "Floor": "F6",
     "imageName": ""
   }
 ]
