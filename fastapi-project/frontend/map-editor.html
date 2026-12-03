@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>マップ編集</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=2">
 </head>
 <body class="map-editor-page">
   <div class="map-editor-shell">
     <header class="editor-header">
       <div>
         <h1>マップノード編集</h1>
-        <p class="subtitle">画像を背景に配置して、ノードの位置と隣接を調整できます</p>
+        <p class="subtitle">画像上でノードを選び、別のノードを選択すると隣接登録を確認できます</p>
       </div>
       <div class="header-actions">
         <a class="nav-link" href="/">地図に戻る</a>
@@ -54,6 +54,7 @@
         <div id="nodeInfo" class="node-info-empty">ノードを選択してください</div>
         <div class="editor-actions">
           <button id="addNodeBtn" type="button">ノード追加</button>
+          <button id="deleteNodeBtn" type="button" class="delete-row-btn" disabled>選択ノードを削除</button>
           <button id="recalcNeighborsBtn" type="button">近いノードを自動接続</button>
           <button id="saveNodesBtn" type="button" class="primary-btn">JSON保存</button>
         </div>
@@ -61,6 +62,16 @@
     </div>
   </div>
 
-  <script src="map-editor.js"></script>
+  <dialog id="neighborConfirmDialog" aria-labelledby="neighborConfirmMessage">
+    <form method="dialog">
+      <p id="neighborConfirmMessage"></p>
+      <div class="editor-actions">
+        <button id="confirmNeighborYes" type="submit" value="yes" autofocus>はい（Enter）</button>
+        <button type="submit" value="no">いいえ</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="map-editor.js?v=7"></script>
 </body>
 </html>

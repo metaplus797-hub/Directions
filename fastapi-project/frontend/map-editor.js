@@ -6,6 +6,7 @@ const state = {
   draggingNodeId: null,
   draggingButton: null,
   didMoveNode: false,
+  snapGuide: null,
   mapImage: null,
   mapImageName: "",
   backgroundImage: null,
@@ -118,26 +119,44 @@ function drawBackground() {
 function drawSelectedNodeEdges() {
   edgeContext.clearRect(0, 0, edgeCanvas.width, edgeCanvas.height);
   const selectedNode = getNodeById(state.selectedNodeId);
-  if (!selectedNode) return;
+  if (selectedNode) {
+    const neighborIds = String(selectedNode.adjacent_point || "").split(/\s+/).filter(Boolean);
+    edgeContext.beginPath();
+    edgeContext.strokeStyle = "#f97316";
+    edgeContext.lineWidth = 3;
+    edgeContext.lineCap = "round";
 
-  const neighborIds = String(selectedNode.adjacent_point || "").split(/\s+/).filter(Boolean);
-  edgeContext.beginPath();
-  edgeContext.strokeStyle = "#f97316";
-  edgeContext.lineWidth = 3;
-  edgeContext.lineCap = "round";
+    neighborIds.forEach((value) => {
+      const neighborId = /^\d+$/.test(value) ? `${selectedNode.Floor}-${value}` : value;
+      const neighbor = getNodeById(neighborId);
+      if (!neighbor || String(neighbor.Floor || "").trim() !== state.floor) return;
 
-  neighborIds.forEach((value) => {
-    const neighborId = /^\d+$/.test(value) ? `${selectedNode.Floor}-${value}` : value;
-    const neighbor = getNodeById(neighborId);
-    if (!neighbor || String(neighbor.Floor || "").trim() !== state.floor) return;
+      const from = toScreen(Number(selectedNode.x), Number(selectedNode.y));
+      const to = toScreen(Number(neighbor.x), Number(neighbor.y));
+      edgeContext.moveTo(from.x, from.y);
+      edgeContext.lineTo(to.x, to.y);
+    });
 
-    const from = toScreen(Number(selectedNode.x), Number(selectedNode.y));
-    const to = toScreen(Number(neighbor.x), Number(neighbor.y));
-    edgeContext.moveTo(from.x, from.y);
-    edgeContext.lineTo(to.x, to.y);
-  });
+    edgeContext.stroke();
+  }
 
-  edgeContext.stroke();
+  if (state.snapGuide) {
+    edgeContext.save();
+    edgeContext.strokeStyle = "#0ea5e9";
+    edgeContext.lineWidth = 1;
+    edgeContext.setLineDash([6, 4]);
+    edgeContext.beginPath();
+    if (state.snapGuide.x !== null) {
+      edgeContext.moveTo(state.snapGuide.x, 0);
+      edgeContext.lineTo(state.snapGuide.x, edgeCanvas.height);
+    }
+    if (state.snapGuide.y !== null) {
+      edgeContext.moveTo(0, state.snapGuide.y);
+      edgeContext.lineTo(edgeCanvas.width, state.snapGuide.y);
+    }
+    edgeContext.stroke();
+    edgeContext.restore();
+  }
 }
 
 function getBackgroundLayer() {
@@ -235,45 +254,65 @@ function selectNode(node) {
 function renderNodeInfo() {
   const node = getNodeById(state.selectedNodeId);
   if (!node) {
-    nodeInfoEl.innerHTML = "<p class=\"empty-text\">ノードを選択してください</p>";
-    document.getElementById("floorSelect").disabled = false;
-    document.getElementById("addNodeBtn").disabled = false;
+    const editingNode = getNodeById(state.editingNodeId);
+    nodeInfoEl.innerHTML = `
+      <p class="empty-text">ノードを選択してください</p>
+      ${editingNode ? `
+        <div class="editor-actions" id="nodeEditActions">
+          <button id="completeNodeEditBtn" type="button" class="primary-btn">「${escapeHtml(editingNode.name || editingNode.id)}」の編集完了</button>
+        </div>
+      ` : ""}
+    `;
+    document.getElementById("deleteNodeBtn").disabled = true;
+    updateEditControls();
+    if (editingNode) {
+      document.getElementById("completeNodeEditBtn").addEventListener("click", () => {
+        state.editingNodeId = null;
+        renderNodeInfo();
+        statusEl.textContent = `ノード「${editingNode.name}」の編集を完了しました`;
+      });
+    }
     return;
   }
+  document.getElementById("deleteNodeBtn").disabled = false;
 
-  const isEditing = state.editingNodeId === node.id;
+  const editingNode = getNodeById(state.editingNodeId) || node;
+  const isEditingAnother = Boolean(editingNode && editingNode.id !== node.id);
+  const disabled = isEditingAnother ? "disabled" : "";
   nodeInfoEl.innerHTML = `
     <div class="node-field">
       <label>ID</label>
-      <input id="nodeIdInput" value="${escapeHtml(node.id)}" />
+      <input id="nodeIdInput" value="${escapeHtml(node.id)}" ${disabled} />
     </div>
     <div class="node-field">
       <label>名前</label>
-      <input id="nodeNameInput" value="${escapeHtml(node.name)}" />
+      <input id="nodeNameInput" value="${escapeHtml(node.name)}" ${disabled} />
     </div>
     <div class="node-field">
       <label>X</label>
-      <input id="nodeXInput" type="number" step="0.1" value="${Number(node.x).toFixed(2)}" />
+      <input id="nodeXInput" type="number" step="0.1" value="${Number(node.x).toFixed(2)}" ${disabled} />
     </div>
     <div class="node-field">
       <label>Y</label>
-      <input id="nodeYInput" type="number" step="0.1" value="${Number(node.y).toFixed(2)}" />
+      <input id="nodeYInput" type="number" step="0.1" value="${Number(node.y).toFixed(2)}" ${disabled} />
     </div>
     <div class="node-field">
       <label>隣接ノード</label>
-      <input id="nodeAdjacentInput" value="${escapeHtml(node.adjacent_point || "")}" />
+      <input id="nodeAdjacentInput" value="${escapeHtml(node.adjacent_point || "")}" ${disabled} />
     </div>
     <div class="node-field checkbox-row">
       <label>目的地</label>
-      <input id="nodeDestinationInput" type="checkbox" ${node.is_destination ? "checked" : ""} />
+      <input id="nodeDestinationInput" type="checkbox" ${node.is_destination ? "checked" : ""} ${disabled} />
     </div>
     <div class="node-field">
       <label>画像名</label>
-      <input id="nodeImageInput" value="${escapeHtml(node.imageName || "")}" />
+      <input id="nodeImageInput" value="${escapeHtml(node.imageName || "")}" ${disabled} />
     </div>
-    <div class="editor-actions" id="nodeEditActions" ${isEditing ? "" : "hidden"}>
-      <button id="completeNodeEditBtn" type="button" class="primary-btn">編集完了</button>
-    </div>
+    ${editingNode ? `
+      <div class="editor-actions" id="nodeEditActions">
+        <button id="completeNodeEditBtn" type="button" class="primary-btn">「${escapeHtml(editingNode.name || editingNode.id)}」の編集完了</button>
+      </div>
+    ` : ""}
   `;
   updateEditControls();
 
@@ -315,19 +354,22 @@ function renderNodeInfo() {
     beginNodeEdit(node);
     node.imageName = e.target.value;
   });
-  document.getElementById("completeNodeEditBtn").addEventListener("click", () => {
-    state.editingNodeId = null;
-    renderNodeInfo();
-    statusEl.textContent = `ノード「${node.name}」の編集を完了しました`;
-  });
+  const completeNodeEditButton = document.getElementById("completeNodeEditBtn");
+  if (completeNodeEditButton) {
+    completeNodeEditButton.addEventListener("click", () => {
+      const completedNode = getNodeById(state.editingNodeId) || node;
+      state.editingNodeId = null;
+      state.selectedNodeId = null;
+      renderNodeInfo();
+      statusEl.textContent = `ノード「${completedNode?.name || node.name}」の編集を完了しました`;
+    });
+  }
 }
 
 function updateEditControls() {
-  const isEditing = state.editingNodeId === state.selectedNodeId;
+  const isEditing = Boolean(state.editingNodeId);
   floorSelect.disabled = isEditing;
   document.getElementById("addNodeBtn").disabled = isEditing;
-  const actions = document.getElementById("nodeEditActions");
-  if (actions) actions.hidden = !isEditing;
 }
 
 function beginNodeEdit(node) {
@@ -471,6 +513,86 @@ function addNode() {
   drawBackground();
 }
 
+function deleteSelectedNode() {
+  const node = getNodeById(state.selectedNodeId);
+  if (!node) return;
+
+  state.rows = state.rows.filter((row) => row !== node);
+  state.rows.forEach((row) => {
+    const neighbors = String(row.adjacent_point || "").split(/\s+/).filter(Boolean);
+    row.adjacent_point = neighbors
+      .filter((neighborId) => {
+        const resolvedId = /^\d+$/.test(neighborId) ? `${row.Floor}-${neighborId}` : neighborId;
+        return resolvedId !== node.id;
+      })
+      .join(" ");
+  });
+  state.selectedNodeId = null;
+  state.editingNodeId = null;
+  state.snapGuide = null;
+  renderNodeInfo();
+  drawBackground();
+  statusEl.textContent = `ノード「${node.name}」を削除しました。JSON保存で確定してください`;
+}
+
+function hasNeighbor(source, target) {
+  return String(source.adjacent_point || "")
+    .split(/\s+/)
+    .filter(Boolean)
+    .some((neighborId) => {
+      const resolvedId = /^\d+$/.test(neighborId) ? `${source.Floor}-${neighborId}` : neighborId;
+      return resolvedId === target.id;
+    });
+}
+
+function addNeighbor(source, target) {
+  if (!hasNeighbor(source, target)) {
+    source.adjacent_point = [String(source.adjacent_point || "").trim(), target.id].filter(Boolean).join(" ");
+  }
+}
+
+function confirmNeighborRegistration(source, target) {
+  const dialog = document.getElementById("neighborConfirmDialog");
+  const yesButton = document.getElementById("confirmNeighborYes");
+  document.getElementById("neighborConfirmMessage").textContent =
+    `「${source.name || source.id}」と「${target.name || target.id}」を隣接ノードとして登録しますか？`;
+
+  return new Promise((resolve) => {
+    const onKeyDown = (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      yesButton.click();
+    };
+    document.addEventListener("keydown", onKeyDown);
+    dialog.addEventListener("close", () => {
+      document.removeEventListener("keydown", onKeyDown);
+      resolve(dialog.returnValue === "yes");
+    }, { once: true });
+    dialog.showModal();
+    yesButton.focus();
+  });
+}
+
+async function selectNodeWithNeighborPrompt(node) {
+  const source = getNodeById(state.selectedNodeId);
+  if (!source || source.id === node.id) {
+    selectNode(node);
+    return;
+  }
+
+  if (hasNeighbor(source, node) && hasNeighbor(node, source)) {
+    statusEl.textContent = `「${node.name || node.id}」はすでに隣接ノードです`;
+  } else if (await confirmNeighborRegistration(source, node)) {
+    addNeighbor(source, node);
+    addNeighbor(node, source);
+    statusEl.textContent = `「${source.name || source.id}」と「${node.name || node.id}」を双方向に隣接登録しました。JSON保存で確定してください`;
+  } else {
+    statusEl.textContent = "隣接登録をキャンセルしました";
+  }
+
+  selectNode(node);
+}
+
 function attachCanvasEvents() {
   const finishDrag = () => {
     if (state.draggingNodeId && state.didMoveNode) {
@@ -481,6 +603,8 @@ function attachCanvasEvents() {
     state.draggingNodeId = null;
     state.draggingButton = null;
     state.didMoveNode = false;
+    state.snapGuide = null;
+    drawSelectedNodeEdges();
   };
 
   nodeLayer.addEventListener("pointerdown", (event) => {
@@ -488,6 +612,10 @@ function attachCanvasEvents() {
     if (!button) return;
     const node = getNodeById(button.dataset.nodeId);
     if (!node) return;
+    if (state.selectedNodeId && state.selectedNodeId !== node.id) {
+      void selectNodeWithNeighborPrompt(node);
+      return;
+    }
     if (state.editingNodeId && state.editingNodeId !== node.id) {
       statusEl.textContent = "編集中です。別のノードを選ぶには「編集完了」を押してください";
       return;
@@ -510,10 +638,40 @@ function attachCanvasEvents() {
     const node = getNodeById(state.draggingNodeId);
     if (!node) return;
 
-    const point = fromScreen(x - state.dragOffset.x, y - state.dragOffset.y);
-    const nextX = Number(point.x.toFixed(2));
-    const nextY = Number(point.y.toFixed(2));
-    if (nextX === Number(node.x) && nextY === Number(node.y)) return;
+    const screenPoint = {
+      x: x - state.dragOffset.x,
+      y: y - state.dragOffset.y,
+    };
+    const point = fromScreen(screenPoint.x, screenPoint.y);
+    const snapThreshold = 8 * (canvas.width / canvas.clientWidth);
+    let snappedX = null;
+    let snappedY = null;
+    let nearestXDistance = snapThreshold;
+    let nearestYDistance = snapThreshold;
+    getFloorRows().forEach((other) => {
+      if (other.id === node.id) return;
+      const otherPoint = toScreen(Number(other.x), Number(other.y));
+      const xDistance = Math.abs(screenPoint.x - otherPoint.x);
+      const yDistance = Math.abs(screenPoint.y - otherPoint.y);
+      if (xDistance <= nearestXDistance) {
+        nearestXDistance = xDistance;
+        snappedX = Number(other.x);
+      }
+      if (yDistance <= nearestYDistance) {
+        nearestYDistance = yDistance;
+        snappedY = Number(other.y);
+      }
+    });
+    state.snapGuide = {
+      x: snappedX === null ? null : toScreen(snappedX, Number(node.y)).x,
+      y: snappedY === null ? null : toScreen(Number(node.x), snappedY).y,
+    };
+    const nextX = Number((snappedX ?? point.x).toFixed(2));
+    const nextY = Number((snappedY ?? point.y).toFixed(2));
+    if (nextX === Number(node.x) && nextY === Number(node.y)) {
+      drawSelectedNodeEdges();
+      return;
+    }
 
     beginNodeEdit(node);
     state.didMoveNode = true;
@@ -534,11 +692,7 @@ function attachCanvasEvents() {
     const button = event.target.closest(".map-node-button");
     const node = button && getNodeById(button.dataset.nodeId);
     if (!node) return;
-    if (state.editingNodeId && state.editingNodeId !== node.id) {
-      statusEl.textContent = "編集中です。別のノードを選ぶには「編集完了」を押してください";
-      return;
-    }
-    selectNode(node);
+    void selectNodeWithNeighborPrompt(node);
   });
 }
 
@@ -555,6 +709,7 @@ floorSelect.addEventListener("change", async (event) => {
 
 document.getElementById("saveMapMetaBtn").addEventListener("click", saveMapMeta);
 document.getElementById("addNodeBtn").addEventListener("click", addNode);
+document.getElementById("deleteNodeBtn").addEventListener("click", deleteSelectedNode);
 document.getElementById("recalcNeighborsBtn").addEventListener("click", () => {
   normalizeAdjacentNodes();
   renderNodeInfo();

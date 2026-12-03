@@ -76,6 +76,15 @@ select, button {
   min-height: 100vh;
 }
 
+.map-editor-page button:not(.map-node-button) {
+  transition: filter 100ms ease, transform 100ms ease;
+}
+
+.map-editor-page button:not(.map-node-button):not(:disabled):active {
+  filter: brightness(0.84);
+  transform: translateY(1px);
+}
+
 .editor-shell,
 .map-editor-shell {
   max-width: 1400px;
